@@ -29,5 +29,8 @@ func (app *Routes) CollectRoutes() *gin.Engine {
 
 	articleGroup := appRoute.Group("/api/v1")
 	apiGroup.ArticleGroup.ArticleApiGroup(articleGroup, app.Controller.Article)
+
+	example := appRoute.Group("/example")
+	apiGroup.Example.ExampleApiGroup(example, app.Controller.Example)
 	return appRoute
 }

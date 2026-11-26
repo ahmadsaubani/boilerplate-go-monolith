@@ -1,6 +1,7 @@
 package Helpers
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"net/http"
@@ -46,6 +47,12 @@ type Links struct {
 	First string `json:"first,omitempty"`
 	Last  string `json:"last"`
 	Next  string `json:"next"`
+}
+
+type ResponsePublisher struct {
+	Status string      `json:"status"`
+	Data   interface{} `json:"data"`
+	Code   int         `json:"code"`
 }
 
 func HttpResponseSuccessWithPagination(g *gin.Context, data interface{}, total int) {
@@ -144,4 +151,19 @@ func HttpPreviewImages(g *gin.Context, dataImg []byte) {
 	g.Header("Content-Type", ImageJpeg)
 	g.Header("Content-Length", strconv.Itoa(len(dataImg)))
 	g.Data(http.StatusOK, ImageJpeg, dataImg)
+}
+
+func SetResponsePublisher(status string, data interface{}, code int) ResponsePublisher {
+	responseData := ResponsePublisher{
+		Status: status,
+		Data:   data,
+		Code:   code,
+	}
+
+	return responseData
+}
+
+func GetResponseFromRPCReply(message []byte) (response ResponsePublisher) {
+	json.Unmarshal(message, &response)
+	return
 }

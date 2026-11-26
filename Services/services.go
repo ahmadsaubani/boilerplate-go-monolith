@@ -8,10 +8,12 @@ import (
 	"boilerplate-go/Middlewares"
 	"boilerplate-go/Modules"
 	"boilerplate-go/Modules/Articles"
+	"boilerplate-go/Modules/Example"
 	"boilerplate-go/Repositories"
 	"boilerplate-go/Routes"
 	"boilerplate-go/Services/Emails"
 	"boilerplate-go/Services/News"
+	"boilerplate-go/Services/RabbitMQ"
 	"flag"
 	"strings"
 
@@ -93,14 +95,23 @@ func AppInitialization() {
 
 	connection := newConfig.Database.BuildConnection()
 	service := serviceInit(newConfig.Environment)
+	RabbitService := service.RabbitMQ
+	RabbitService.InitConnectionPublisher(newConfig.Environment.App.Appname)
+	RabbitService.InitConnectionSubscriber(newConfig.Environment.App.Appname)
 	_ = Repositories.InitRepo(connection)
+
 	ModulesConfig := ConfigStructs.ModuleConfigs{
-		Repo: Repositories.InitRepo(connection),
+		Repo:            Repositories.InitRepo(connection),
+		RabbitPublish:   service.RabbitMQ.GetServicesSubscriber(),
+		RabbitRepublish: service.RabbitMQ.GetServices(),
 	}
 	newsConfig := newConfig.Environment.News
 	utilities := utilities.Utilities{
-		Email: service.Email,
+		Rabbit:          service.RabbitMQ.GetServicesSubscriber(),
+		RabbitRepublish: service.RabbitMQ.GetServices(),
+		Email:           service.Email,
 		Modules: Modules.Modules{
+			ExampleModule: Example.NewExampleModules(ModulesConfig),
 			ArticleModule: Articles.NewModule(ModulesConfig, newsConfig, service.News),
 		},
 	}
@@ -108,7 +119,7 @@ func AppInitialization() {
 		Controller: Controller.InitControllerApi(utilities),
 		Gin:        routesConfig,
 	}
-
+	Routes.NewConsumer(RabbitService.Consumer(), utilities).CollectSubscriber()
 	newConfig.Routes.SetCors()
 	routes := newConfig.Routes.CollectRoutes()
 	newConfig.HttpEngine.Run(routes)
@@ -117,8 +128,9 @@ func AppInitialization() {
 
 func serviceInit(Env *Config.EnvironmentConfig) service {
 	serv := service{
-		Email: Emails.EmailSetting{Config: &Env.Email},
-		News:  News.NewsSetting{TheNewsApi: &Env.News, MeshNewsApi: &Env.MeshNewsApi},
+		Email:    Emails.EmailSetting{Config: &Env.Email},
+		News:     News.NewsSetting{TheNewsApi: &Env.News, MeshNewsApi: &Env.MeshNewsApi},
+		RabbitMQ: &RabbitMQ.RabbitConfig{Config: &Env.RabbitMQ},
 	}
 	return serv
 }

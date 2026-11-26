@@ -1,7 +1,7 @@
 package groups
 
 import (
-	"boilerplate-go/Controller/Articles"
+	"boilerplate-go/Controller/Api/Articles"
 
 	"github.com/gin-gonic/gin"
 )
